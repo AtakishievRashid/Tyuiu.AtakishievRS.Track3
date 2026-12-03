@@ -1,0 +1,26 @@
+@page "/debts"
+@inherits LibraryPage
+<PageTitle>Задолженности</PageTitle>
+<p class="eyebrow">Контроль сроков</p><h1>Задолженности</h1>
+<p class="subtitle">Книги, срок возврата которых истёк. Данные на @DateTime.Today.ToString("dd.MM.yyyy").</p>
+<Notice Text="Message" Error="IsError" />
+<div class="stats">
+    <div><strong>@OverdueLoans.Count()</strong><span>просроченных выдач</span></div>
+    <div><strong>@OverdueLoans.Select(l => l.UserId).Distinct().Count()</strong><span>читателей с задолженностью</span></div>
+</div>
+<section class="panel">
+    <div class="toolbar">
+        <label class="search">Поиск задолженности<input @bind="search" @bind:event="oninput" placeholder="Читатель, билет или книга" /></label>
+        <button class="secondary" @onclick="Refresh">Обновить</button>
+    </div>
+    <LoanTable Data="Data" Items="FilteredLoans" OnReturn="Return" EmptyText="Задолженности не найдены." />
+</section>
+<p class="muted">Просрочка начинается на следующий день после срока возврата. После возврата книга исчезает из этого списка, а запись остаётся в журнале выдач. Денежные штрафы не начисляются.</p>
+@code {
+    private string search = "";
+    private IEnumerable<Loan> OverdueLoans => Data.Loans.Where(l => l.GetOverdueDays(DateTime.Today) > 0).OrderBy(l => l.DueDate);
+    private IEnumerable<Loan> FilteredLoans => OverdueLoans.Where(l =>
+        $"{Data.BookTitle(l.BookId)} {Data.Reader(l.UserId).FullName} {Data.Reader(l.UserId).CardNumber}"
+        .Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+    private void Return(int id) => Execute(() => Library.ReturnBook(id), "Книга возвращена. Задолженность погашена.");
+}

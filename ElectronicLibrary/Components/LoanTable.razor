@@ -1,0 +1,33 @@
+@if (!Items.Any())
+{
+    <p class="empty">@EmptyText</p>
+}
+else
+{
+    <div class="table-scroll"><table>
+        <thead><tr><th>Книга</th><th>Читатель</th><th>Выдана</th><th>Вернуть до</th><th>Статус</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var loan in Items)
+        {
+            var days = loan.GetOverdueDays(DateTime.Today);
+            <tr @key="loan.Id">
+                <td>@Data.BookTitle(loan.BookId)</td>
+                <td>@Data.Reader(loan.UserId).FullName<small>Билет: @Data.Reader(loan.UserId).CardNumber</small></td>
+                <td>@loan.IssuedAt.ToString("dd.MM.yyyy")</td><td>@loan.DueDate.ToString("dd.MM.yyyy")</td>
+                <td>
+                    @if (loan.ReturnedAt.HasValue) { <span class="badge">Возвращена @loan.ReturnedAt.Value.ToString("dd.MM.yyyy")</span> }
+                    else if (days > 0) { <span class="badge warning">Просрочка: @days дн.</span> }
+                    else { <span class="badge neutral">На руках</span> }
+                </td>
+                <td>@if (loan.ReturnedAt == null) { <button class="secondary" @onclick="() => OnReturn.InvokeAsync(loan.Id)">Принять возврат</button> }</td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+}
+@code {
+    [Parameter, EditorRequired] public LibraryData Data { get; set; } = default!;
+    [Parameter, EditorRequired] public IEnumerable<Loan> Items { get; set; } = Array.Empty<Loan>();
+    [Parameter] public string EmptyText { get; set; } = "Выдач пока нет.";
+    [Parameter] public EventCallback<int> OnReturn { get; set; }
+}

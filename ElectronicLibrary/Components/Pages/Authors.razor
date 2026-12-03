@@ -1,0 +1,28 @@
+@page "/authors"
+@inherits LibraryPage
+<PageTitle>Авторы</PageTitle>
+<p class="eyebrow">Справочники</p><h1>Авторы</h1>
+<p class="subtitle">Добавьте автора, чтобы связать с ним книги каталога.</p>
+<Notice Text="Message" Error="IsError" />
+<section class="panel">
+    <table><thead><tr><th>Имя автора</th><th>Книг в каталоге</th><th></th></tr></thead><tbody>
+        @foreach (var author in Data.Authors.OrderBy(a => a.FullName))
+        {
+            <tr><td>@author.FullName</td><td>@Data.Books.Count(b => b.AuthorId == author.Id)</td>
+                <td><button class="link" @onclick="() => editing = new Author { Id = author.Id, FullName = author.FullName }">Изменить</button></td></tr>
+        }
+    </tbody></table>
+    @if (Data.Authors.Count == 0) { <p class="empty">Авторы ещё не добавлены.</p> }
+</section>
+<section class="panel editor">
+    <h2>@(editing.Id == 0 ? "Новый автор" : "Изменение автора")</h2>
+    <EditForm Model="editing" OnValidSubmit="Save" FormName="author">
+        <DataAnnotationsValidator /><ValidationSummary />
+        <label>Имя автора<InputText @bind-Value="editing.FullName" /></label>
+        <div class="form-actions"><button type="submit">Сохранить</button><button class="secondary" type="button" @onclick="() => editing = new()">Очистить / отменить</button></div>
+    </EditForm>
+</section>
+@code {
+    private Author editing = new();
+    private void Save() { if (Execute(() => Library.SaveAuthor(editing), "Автор сохранён.")) editing = new(); }
+}

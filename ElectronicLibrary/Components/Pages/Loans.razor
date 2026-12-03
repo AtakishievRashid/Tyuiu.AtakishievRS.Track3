@@ -1,0 +1,52 @@
+@page "/loans"
+@inherits LibraryPage
+<PageTitle>Выдача и возврат</PageTitle>
+<p class="eyebrow">Обслуживание читателей</p><h1>Выдача и возврат</h1>
+<p class="subtitle">Выберите книгу, читателя и срок возврата. По умолчанию — 14 дней.</p>
+<Notice Text="Message" Error="IsError" />
+<section class="panel editor">
+    <h2>Выдать книгу</h2>
+    <EditForm Model="request" OnValidSubmit="Issue" FormName="issue">
+        <DataAnnotationsValidator /><ValidationSummary />
+        <div class="form-grid">
+            <label>Книга<InputSelect @bind-Value="request.BookId"><option value="0">Выберите книгу</option>
+                @foreach (var book in Data.Books.Where(b => Data.AvailableCopies(b.Id) > 0).OrderBy(b => b.Title))
+                { <option value="@book.Id">@book.Title — @Data.AuthorName(book.AuthorId) (доступно: @Data.AvailableCopies(book.Id))</option> }
+            </InputSelect></label>
+            <label>Читатель<InputSelect @bind-Value="request.UserId"><option value="0">Выберите читателя</option>
+                @foreach (var user in Data.Users.OrderBy(u => u.FullName)) { <option value="@user.Id">@user.FullName — @user.CardNumber</option> }
+            </InputSelect></label>
+            <label>Вернуть до (включительно)<InputDate @bind-Value="request.DueDate" /></label>
+        </div>
+        <div class="form-actions"><button type="submit">Оформить выдачу</button></div>
+    </EditForm>
+</section>
+<section class="panel">
+    <div class="toolbar"><h2>Журнал выдач</h2>
+        <label class="check"><input type="checkbox" @bind="showReturned" /> Показать возвращённые</label>
+        <button class="secondary" @onclick="Refresh">Обновить</button>
+    </div>
+    <LoanTable Data="Data" Items="VisibleLoans" OnReturn="Return" />
+</section>
+@code {
+    [SupplyParameterFromQuery(Name = "bookId")] public int? SelectedBookId { get; set; }
+    private IssueRequest request = new();
+    private bool showReturned;
+    private IEnumerable<Loan> VisibleLoans => Data.Loans.Where(l => showReturned || l.ReturnedAt == null).OrderByDescending(l => l.Id);
+    protected override void OnParametersSet()
+    {
+        if (SelectedBookId.HasValue && Data.Books.Any(b => b.Id == SelectedBookId.Value && Data.AvailableCopies(b.Id) > 0))
+            request.BookId = SelectedBookId.Value;
+    }
+    private void Issue()
+    {
+        if (Execute(() => Library.IssueBook(request.BookId, request.UserId, request.DueDate), "Выдача оформлена.")) request = new();
+    }
+    private void Return(int id) => Execute(() => Library.ReturnBook(id), "Возврат оформлен. Экземпляр снова доступен.");
+    public class IssueRequest
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Выберите книгу.")] public int BookId { get; set; }
+        [Range(1, int.MaxValue, ErrorMessage = "Выберите читателя.")] public int UserId { get; set; }
+        public DateTime DueDate { get; set; } = DateTime.Today.AddDays(14);
+    }
+}

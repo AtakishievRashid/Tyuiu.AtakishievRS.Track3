@@ -1,0 +1,39 @@
+@page "/readers"
+@inherits LibraryPage
+<PageTitle>Читатели</PageTitle>
+<p class="eyebrow">Справочники</p><h1>Читатели</h1>
+<p class="subtitle">Учёт читательских билетов и книг на руках.</p>
+<Notice Text="Message" Error="IsError" />
+<section class="panel">
+    <label class="search">Поиск читателя<input @bind="search" @bind:event="oninput" placeholder="ФИО или номер билета" /></label>
+    <div class="table-scroll"><table><thead><tr><th>Читатель</th><th>Билет</th><th>На руках</th><th>Просрочено</th><th></th></tr></thead><tbody>
+        @foreach (var reader in FilteredReaders)
+        {
+            <tr><td><strong>@reader.FullName</strong><small>@reader.Email</small></td><td>@reader.CardNumber</td>
+                <td>@Data.Loans.Count(l => l.UserId == reader.Id && l.ReturnedAt == null)</td>
+                <td>@Data.Loans.Count(l => l.UserId == reader.Id && l.GetOverdueDays(DateTime.Today) > 0)</td>
+                <td><button class="link" @onclick="() => Edit(reader)">Изменить</button></td></tr>
+        }
+    </tbody></table></div>
+    @if (!FilteredReaders.Any()) { <p class="empty">Читатели не найдены.</p> }
+</section>
+<section class="panel editor">
+    <h2>@(editing.Id == 0 ? "Новый читатель" : "Изменение читателя")</h2>
+    <EditForm Model="editing" OnValidSubmit="Save" FormName="reader">
+        <DataAnnotationsValidator /><ValidationSummary />
+        <div class="form-grid">
+            <label>ФИО<InputText @bind-Value="editing.FullName" /></label>
+            <label>Номер читательского билета<InputText @bind-Value="editing.CardNumber" /></label>
+            <label>Электронная почта (необязательно)<InputText @bind-Value="editing.Email" /></label>
+        </div>
+        <div class="form-actions"><button type="submit">Сохранить</button><button class="secondary" type="button" @onclick="() => editing = new()">Очистить / отменить</button></div>
+    </EditForm>
+</section>
+@code {
+    private string search = "";
+    private LibraryUser editing = new();
+    private IEnumerable<LibraryUser> FilteredReaders => Data.Users.Where(u =>
+        $"{u.FullName} {u.CardNumber}".Contains(search.Trim(), StringComparison.OrdinalIgnoreCase)).OrderBy(u => u.FullName);
+    private void Edit(LibraryUser user) => editing = new() { Id = user.Id, FullName = user.FullName, CardNumber = user.CardNumber, Email = user.Email };
+    private void Save() { if (Execute(() => Library.SaveUser(editing), "Читатель сохранён.")) editing = new(); }
+}

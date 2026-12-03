@@ -1,0 +1,91 @@
+@page "/"
+@inherits LibraryPage
+
+<PageTitle>Каталог книг</PageTitle>
+<p class="eyebrow">Электронная библиотека</p>
+<h1>Каталог книг</h1>
+<p class="subtitle">Поиск по названию, автору и жанру. Все книги — в одном месте.</p>
+<div class="stats">
+    <div><strong>@Data.Books.Count</strong><span>наименований</span></div>
+    <div><strong>@Data.Books.Sum(b => b.TotalCopies)</strong><span>экземпляров всего</span></div>
+    <div><strong>@Data.Loans.Count(l => l.ReturnedAt == null)</strong><span>на руках</span></div>
+    <div><strong>@Data.Loans.Count(l => l.GetOverdueDays(DateTime.Today) > 0)</strong><span>просроченных выдач</span></div>
+</div>
+<Notice Text="Message" Error="IsError" />
+<section class="panel">
+    <div class="toolbar">
+        <label class="search">Поиск книги<input placeholder="Название, автор или жанр" @bind="search" @bind:event="oninput" /></label>
+        <label class="check"><input type="checkbox" @bind="availableOnly" /> Только в наличии</label>
+        <button @onclick="NewBook">Добавить книгу</button>
+        <button class="secondary" @onclick="Refresh">Обновить</button>
+    </div>
+    @if (!FilteredBooks.Any())
+    {
+        <p class="empty">Книги не найдены. Измените поиск или добавьте книгу.</p>
+    }
+    else
+    {
+        <div class="table-scroll"><table>
+            <thead><tr><th>Название / автор</th><th>Жанр</th><th>Год</th><th>Доступно / всего</th><th>Действия</th></tr></thead>
+            <tbody>
+            @foreach (var book in FilteredBooks)
+            {
+                <tr @key="book.Id">
+                    <td><strong>@book.Title</strong><small>@Data.AuthorName(book.AuthorId)</small></td>
+                    <td>@book.Genre</td><td>@book.Year</td>
+                    <td><span class="badge @(Data.AvailableCopies(book.Id) == 0 ? "warning" : "")">@Data.AvailableCopies(book.Id) / @book.TotalCopies</span></td>
+                    <td class="actions">
+                        @if (Data.AvailableCopies(book.Id) > 0) { <a href="@($"/loans?bookId={book.Id}")">Выдать</a> }
+                        <button class="link" @onclick="() => EditBook(book)">Изменить</button>
+                        <button class="link danger" @onclick="() => pendingDelete = book.Id">Удалить</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</section>
+@if (pendingDelete != 0)
+{
+    <div class="notice warning" role="alert">
+        Удалить книгу «@Data.BookTitle(pendingDelete)»?
+        <button class="danger-button" @onclick="Delete">Удалить книгу</button>
+        <button class="secondary" @onclick="() => pendingDelete = 0">Отмена</button>
+    </div>
+}
+@if (editing != null)
+{
+    <section class="panel editor">
+        <h2>@(editing.Id == 0 ? "Новая книга" : "Изменение книги")</h2>
+        @if (Data.Authors.Count == 0) { <p>Сначала добавьте автора в разделе <a href="/authors">«Авторы»</a>.</p> }
+        <EditForm Model="editing" OnValidSubmit="Save" FormName="book">
+            <DataAnnotationsValidator /><ValidationSummary />
+            <div class="form-grid">
+                <label>Название<InputText @bind-Value="editing.Title" /></label>
+                <label>Автор<InputSelect @bind-Value="editing.AuthorId"><option value="0">Выберите автора</option>
+                    @foreach (var author in Data.Authors) { <option value="@author.Id">@author.FullName</option> }
+                </InputSelect></label>
+                <label>Жанр<InputText @bind-Value="editing.Genre" /></label>
+                <label>Год издания<InputNumber @bind-Value="editing.Year" /></label>
+                <label>Всего экземпляров<InputNumber @bind-Value="editing.TotalCopies" /></label>
+            </div>
+            <div class="form-actions"><button type="submit">Сохранить</button><button type="button" class="secondary" @onclick="() => editing = null">Отмена</button></div>
+        </EditForm>
+    </section>
+}
+
+@code {
+    private string search = "";
+    private bool availableOnly;
+    private Book? editing;
+    private int pendingDelete;
+    private IEnumerable<Book> FilteredBooks => Data.Books.Where(b =>
+        (!availableOnly || Data.AvailableCopies(b.Id) > 0) &&
+        ($"{b.Title} {Data.AuthorName(b.AuthorId)} {b.Genre}").Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .OrderBy(b => b.Title);
+    private void NewBook() { editing = new(); Message = null; }
+    private void EditBook(Book book) => editing = new Book { Id = book.Id, Title = book.Title,
+        AuthorId = book.AuthorId, Genre = book.Genre, Year = book.Year, TotalCopies = book.TotalCopies };
+    private void Save() { if (Execute(() => Library.SaveBook(editing!), "Книга сохранена.")) editing = null; }
+    private void Delete() { Execute(() => Library.DeleteBook(pendingDelete), "Книга удалена."); pendingDelete = 0; }
+}

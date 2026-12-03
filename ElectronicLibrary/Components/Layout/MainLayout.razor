@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+
+<header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">ЭБ</span> Электронная библиотека</a>
+    <span class="muted">Рабочее место библиотекаря</span>
+</header>
+<div class="shell">
+    <aside>
+        <p class="eyebrow">Управление библиотекой</p>
+        <nav aria-label="Главное меню">
+            <NavLink href="/" Match="NavLinkMatch.All">Каталог книг</NavLink>
+            <NavLink href="/authors">Авторы</NavLink>
+            <NavLink href="/readers">Читатели</NavLink>
+            <NavLink href="/loans">Выдача и возврат</NavLink>
+            <NavLink href="/debts">Задолженности</NavLink>
+        </nav>
+    </aside>
+    <main>@Body</main>
+</div>
+<div id="blazor-error-ui" role="alert">
+    Соединение прервано или произошла ошибка. <a href="">Обновить страницу</a>
+</div>
